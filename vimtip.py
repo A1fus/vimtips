@@ -56,6 +56,17 @@ IGNORED_DESCRIPTIONS: Final[tuple[str, ...]] = (
     "reserved",
     "not implemented",
 )
+KEYBOUND_ONLY_ENV: Final[str] = "VIMTIP_KEYBOUND_ONLY"
+BOOLEAN_VALUES: Final[Mapping[str, bool]] = {
+    "1": True,
+    "on": True,
+    "true": True,
+    "yes": True,
+    "0": False,
+    "off": False,
+    "false": False,
+    "no": False,
+}
 
 
 def parse_index(text: str, editor: str) -> list[Tip]:
@@ -305,15 +316,42 @@ def choose_tip(
     return selected, updated_state
 
 
+def has_default_keybinding(tip: Tip) -> bool:
+    # Ex entries are command-line commands such as `:write`, not keys.
+    return tip.mode != "Ex"
+
+
+def keybound_only_from_environment(environ: Mapping[str, str]) -> bool:
+    raw = environ.get(KEYBOUND_ONLY_ENV, "").strip().casefold()
+    if not raw:
+        return True
+    if raw not in BOOLEAN_VALUES:
+        accepted = ", ".join(BOOLEAN_VALUES)
+        raise VimTipError(f"{KEYBOUND_ONLY_ENV} must be one of: {accepted}; got {raw!r}")
+    return BOOLEAN_VALUES[raw]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Show one Vim tip per day.")
     parser.add_argument(
         "--reset", action="store_true", help="start a fresh tip rotation"
     )
+    parser.add_argument(
+        "--keybound-only",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="only show commands with a default key binding (default: on, or the "
+        f"{KEYBOUND_ONLY_ENV} variable if set; use --no-keybound-only to include Ex commands)",
+    )
     arguments = parser.parse_args(argv)
 
     try:
+        keybound_only = arguments.keybound_only
+        if keybound_only is None:
+            keybound_only = keybound_only_from_environment(os.environ)
         tips = merge_indexes(load_indexes())
+        if keybound_only:
+            tips = [tip for tip in tips if has_default_keybinding(tip)]
         state_path = default_state_directory() / "state.json"
         state = RotationState() if arguments.reset else read_state(state_path)
         tip, updated_state = choose_tip(tips, state, date.today())

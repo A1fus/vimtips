@@ -157,3 +157,83 @@ def test_missing_editor_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(vimtip.VimTipError, match="required editor not found: vim"):
         vimtip.load_indexes()
+
+
+# Keybinding filter
+
+
+def test_keybound_filter_drops_ex_commands() -> None:
+    tips = vimtip.merge_indexes({"Vim": INDEX})
+    kept = [tip for tip in tips if vimtip.has_default_keybinding(tip)]
+
+    assert {tip.mode for tip in kept} == {"Insert", "Normal", "Visual"}
+    assert all(tip.tag != ":write" for tip in kept)
+
+
+EX_ONLY_INDEX = "5. Ex commands *Ex-command* *ex-cmd-index*\n|:write|\t:w[rite]\t\twrite the buffer\n"
+
+
+@pytest.fixture
+def ex_only_catalogue(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Path:
+    monkeypatch.delenv(vimtip.KEYBOUND_ONLY_ENV, raising=False)
+    monkeypatch.setattr("vimtip.load_indexes", lambda: {"Vim": EX_ONLY_INDEX})
+    monkeypatch.setattr("vimtip.default_state_directory", lambda: tmp_path)
+    return tmp_path
+
+
+def test_keybound_only_is_on_by_default(ex_only_catalogue: Path) -> None:
+    assert vimtip.main([]) == 1
+    assert vimtip.main(["--no-keybound-only"]) == 0
+
+
+@pytest.mark.parametrize("value", ["0", "off", "false", "NO", " no "])
+def test_environment_turns_keybound_only_off(
+    ex_only_catalogue: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    value: str,
+) -> None:
+    monkeypatch.setenv(vimtip.KEYBOUND_ONLY_ENV, value)
+    assert vimtip.main([]) == 0
+
+
+@pytest.mark.parametrize("value", ["1", "on", "True", "yes"])
+def test_environment_turns_keybound_only_on(
+    ex_only_catalogue: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    value: str,
+) -> None:
+    monkeypatch.setenv(vimtip.KEYBOUND_ONLY_ENV, value)
+    assert vimtip.main([]) == 1
+
+
+def test_flag_overrides_environment(
+    ex_only_catalogue: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(vimtip.KEYBOUND_ONLY_ENV, "off")
+    assert vimtip.main(["--keybound-only"]) == 1
+
+    monkeypatch.setenv(vimtip.KEYBOUND_ONLY_ENV, "on")
+    assert vimtip.main(["--no-keybound-only"]) == 0
+
+
+def test_empty_environment_value_uses_default(
+    ex_only_catalogue: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(vimtip.KEYBOUND_ONLY_ENV, "  ")
+    assert vimtip.main([]) == 1
+
+
+def test_invalid_environment_value_is_reported(
+    ex_only_catalogue: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv(vimtip.KEYBOUND_ONLY_ENV, "maybe")
+
+    assert vimtip.main([]) == 1
+    assert "VIMTIP_KEYBOUND_ONLY must be one of" in capsys.readouterr().err

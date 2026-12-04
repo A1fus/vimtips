@@ -23,7 +23,7 @@ uv build
 
 The artifacts are written to `dist/`.
 
-## Run
+## Usage
 
 ```sh
 vimtip
@@ -33,6 +33,15 @@ Run the displayed `:help` command in Vim or Neovim to read more. Use `vimtip --r
 
 ```sh
 vimtip --reset
+```
+
+By default, only commands with a key binding are shown, so `:`-commands such as `:write` are skipped. To include them, pass `--no-keybound-only`.
+
+The setting can also be saved in the `VIMTIP_KEYBOUND_ONLY` environment variable. Accepted values are `1`/`0`, `on`/`off`, `true`/`false` and `yes`/`no`. The command-line flag takes precedence over the variable. An unset or blank variable uses the default.
+
+```sh
+export VIMTIP_KEYBOUND_ONLY=off   # include :-commands in every run
+vimtip --keybound-only            # flag overrides the variable for this run
 ```
 
 The state file is stored in `~/Library/Application Support/vimtip` on macOS, `%LOCALAPPDATA%/vimtip` on Windows, or `$XDG_STATE_HOME/vimtip` on Unix (defaulting to `~/.local/state/vimtip`). Repeated runs on the same local date show the same tip.
@@ -64,4 +73,3 @@ This project is licensed under the MIT License. See [LICENSE](LICENSE) for detai
 - Send to slack
 - Thumbs up/thumbs down: frequency sampler
   - See thumbs again more recently
-- Limit only to commands that have a keymap, too much `:do-something` coming up that I would never use

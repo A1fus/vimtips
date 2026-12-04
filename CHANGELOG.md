@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- `--keybound-only` option, on by default, which limits tips to commands with a default key binding. Use `--no-keybound-only` or the `VIMTIP_KEYBOUND_ONLY` environment variable to include `:`-commands
+
 ### Changed
 - Development workflow now uses uv
 - Minimum supported Python version is now 3.12
