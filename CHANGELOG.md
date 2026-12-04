@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - Development workflow now uses uv
+- Minimum supported Python version is now 3.12
 
 ## [1.0.0] - 2026-11-05
 

@@ -4,7 +4,7 @@ A small, dependency-free CLI that shows one built-in Vim or Neovim command each 
 
 ## Requirements
 
-- Python 3
+- Python 3.12 or newer
 - Vim and Neovim, both with their help documentation installed
 
 The catalog is built from each editor's `doc/index.txt`. It includes Normal, Visual, Insert, and Ex commands; options, concepts, and plugin commands are excluded. The available tips reflect the versions installed on your machine.

@@ -7,7 +7,7 @@ name = "vimtip-daily"
 version = "1.0.0"
 description = "A daily Vim and Neovim command tip"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = []
 license = {file = "LICENSE"}
 
@@ -23,6 +23,6 @@ dev = [
 py-modules = ["vimtip"]
 
 [tool.pyright]
-pythonVersion = "3.9"
+pythonVersion = "3.12"
 typeCheckingMode = "strict"
 include = ["vimtip.py", "tests"]
