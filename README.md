@@ -57,3 +57,9 @@ python3 -m unittest discover -s tests
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+
+## TODO List
+- Send to slack
+- Thumbs up/thumbs down: frequency sampler
+  - See thumbs again more recently
+- Limit only to commands that have a keymap, too much `:do-something` coming up that I would never use
