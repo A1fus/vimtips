@@ -17,6 +17,7 @@ vimtip = "vimtip:main"
 [dependency-groups]
 dev = [
     "pyright>=1.1",
+    "pytest>=9.2.0",
 ]
 
 [tool.setuptools]

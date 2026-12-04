@@ -1,11 +1,8 @@
-import contextlib
-import io
 import json
-import tempfile
-import unittest
 from datetime import date
 from pathlib import Path
-from unittest.mock import patch
+
+import pytest
 
 import vimtip
 
@@ -31,120 +28,132 @@ Tag\tKey\tAction\t~
 """
 
 
-class ParseIndexTests(unittest.TestCase):
-    def test_extracts_supported_modes_and_wrapped_summaries(self) -> None:
-        tips = {tip.tag: tip for tip in vimtip.parse_index(INDEX, "Vim")}
-
-        self.assertEqual(
-            tips["i_CTRL-A"].description, "insert previously inserted text"
-        )
-        self.assertEqual(tips["i_CTRL-A"].mode, "Insert")
-        self.assertEqual(tips["CTRL-A"].mode, "Normal")
-        self.assertEqual(tips["iw"].mode, "Normal")
-        self.assertEqual(tips["v_CTRL-A"].mode, "Visual")
-        self.assertEqual(tips[":write"].mode, "Ex")
-        self.assertNotIn("i_CTRL-F", tips)
-        self.assertNotIn("c_CTRL-A", tips)
-
-    def test_deduplicates_alias_rows_and_editor_indexes(self) -> None:
-        tips = vimtip.merge_indexes({"Vim": INDEX, "Neovim": INDEX})
-        increment = next(tip for tip in tips if tip.tag == "i_CTRL-A")
-
-        self.assertEqual(increment.description, "insert previously inserted text")
-        self.assertEqual(increment.editors, ("Neovim", "Vim"))
+# Parsing
 
 
-class RotationTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tips: list[vimtip.Tip] = [
-            vimtip.Tip(f"tag-{number}", "Normal", str(number), "summary", ("Vim",))
-            for number in range(3)
-        ]
+def test_extracts_supported_modes_and_wrapped_summaries() -> None:
+    tips = {tip.tag: tip for tip in vimtip.parse_index(INDEX, "Vim")}
 
-    def test_repeated_invocations_on_same_day_return_same_tip(self) -> None:
-        first, state = vimtip.choose_tip(
-            self.tips, {}, date(2026, 11, 5), chooser=lambda options: options[1]
-        )
-        second, unchanged = vimtip.choose_tip(
-            self.tips, state, date(2026, 11, 5), chooser=lambda options: options[0]
-        )
+    assert tips["i_CTRL-A"].description == "insert previously inserted text"
+    assert tips["i_CTRL-A"].mode == "Insert"
+    assert tips["CTRL-A"].mode == "Normal"
+    assert tips["iw"].mode == "Normal"
+    assert tips["v_CTRL-A"].mode == "Visual"
+    assert tips[":write"].mode == "Ex"
+    assert "i_CTRL-F" not in tips
+    assert "c_CTRL-A" not in tips
 
-        self.assertEqual(second, first)
-        self.assertEqual(unchanged, state)
 
-    def test_no_repeats_until_catalog_is_exhausted(self) -> None:
-        state = vimtip.RotationState()
-        served: list[str] = []
-        for day in range(1, 4):
-            tip, state = vimtip.choose_tip(
-                self.tips,
-                state,
-                date(2026, 11, day),
-                chooser=lambda options: options[0],
-            )
-            served.append(tip.tag)
+def test_deduplicates_alias_rows_and_editor_indexes() -> None:
+    tips = vimtip.merge_indexes({"Vim": INDEX, "Neovim": INDEX})
+    increment = next(tip for tip in tips if tip.tag == "i_CTRL-A")
 
-        self.assertEqual(len(set(served)), len(self.tips))
-        next_tip, _ = vimtip.choose_tip(
-            self.tips,
+    assert increment.description == "insert previously inserted text"
+    assert increment.editors == ("Neovim", "Vim")
+
+
+# Rotation
+
+
+@pytest.fixture
+def tips() -> list[vimtip.Tip]:
+    return [
+        vimtip.Tip(f"tag-{number}", "Normal", str(number), "summary", ("Vim",))
+        for number in range(3)
+    ]
+
+
+def test_repeated_invocations_on_same_day_return_same_tip(tips: list[vimtip.Tip]) -> None:
+    first, state = vimtip.choose_tip(
+        tips, {}, date(2026, 11, 5), chooser=lambda options: options[1]
+    )
+    second, unchanged = vimtip.choose_tip(
+        tips, state, date(2026, 11, 5), chooser=lambda options: options[0]
+    )
+
+    assert second == first
+    assert unchanged == state
+
+
+def test_no_repeats_until_catalog_is_exhausted(tips: list[vimtip.Tip]) -> None:
+    state = vimtip.RotationState()
+    served: list[str] = []
+    for day in range(1, 4):
+        tip, state = vimtip.choose_tip(
+            tips,
             state,
-            date(2026, 11, 4),
+            date(2026, 11, day),
             chooser=lambda options: options[0],
         )
-        self.assertEqual(next_tip.tag, served[0])
+        served.append(tip.tag)
 
-    def test_empty_catalog_has_actionable_error(self) -> None:
-        with self.assertRaisesRegex(vimtip.VimTipError, "no actionable commands"):
-            vimtip.choose_tip([], {}, date(2026, 11, 5))
-
-
-class StateTests(unittest.TestCase):
-    def test_round_trip_and_malformed_state_recovery(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            path = Path(temporary_directory) / "nested" / "state.json"
-            expected = vimtip.RotationState(
-                version=1,
-                seen=["CTRL-A"],
-                last_date="2026-11-05",
-                last_tip="CTRL-A",
-            )
-
-            vimtip.write_state(path, expected)
-            self.assertEqual(vimtip.read_state(path), expected)
-
-            path.write_text("{broken", encoding="utf-8")
-            self.assertEqual(vimtip.read_state(path), {})
-
-    def test_reset_starts_a_fresh_cycle(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            state_path = Path(temporary_directory) / "state.json"
-            state_path.write_text(
-                json.dumps({
-                    "version": 1,
-                    "seen": [tip.tag for tip in vimtip.merge_indexes({"Vim": INDEX})],
-                    "last_date": "2026-11-04",
-                    "last_tip": "i_CTRL-A",
-                }),
-                encoding="utf-8",
-            )
-            output = io.StringIO()
-            with (
-                patch("vimtip.load_indexes", return_value={"Vim": INDEX, "Neovim": INDEX}),
-                patch("vimtip.default_state_directory", return_value=Path(temporary_directory)),
-                contextlib.redirect_stdout(output),
-            ):
-                result = vimtip.main(["--reset"])
-
-            state = vimtip.read_state(state_path)
-            self.assertEqual(result, 0)
-            self.assertEqual(len(state.get("seen", [])), 1)
-            self.assertIn("Help: :help", output.getvalue())
-
-    def test_missing_editor_is_reported(self) -> None:
-        with patch("vimtip.shutil.which", return_value=None):
-            with self.assertRaisesRegex(vimtip.VimTipError, "required editor not found: vim"):
-                vimtip.load_indexes()
+    assert len(set(served)) == len(tips)
+    next_tip, _ = vimtip.choose_tip(
+        tips,
+        state,
+        date(2026, 11, 4),
+        chooser=lambda options: options[0],
+    )
+    assert next_tip.tag == served[0]
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_empty_catalog_has_actionable_error() -> None:
+    with pytest.raises(vimtip.VimTipError, match="no actionable commands"):
+        vimtip.choose_tip([], {}, date(2026, 11, 5))
+
+
+# State and CLI
+
+
+def test_round_trip_and_malformed_state_recovery(tmp_path: Path) -> None:
+    path = tmp_path / "nested" / "state.json"
+    expected = vimtip.RotationState(
+        version=1,
+        seen=["CTRL-A"],
+        last_date="2026-11-05",
+        last_tip="CTRL-A",
+    )
+
+    vimtip.write_state(path, expected)
+    assert vimtip.read_state(path) == expected
+
+    path.write_text("{broken", encoding="utf-8")
+    assert vimtip.read_state(path) == {}
+
+
+def test_reset_starts_a_fresh_cycle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    state_path = tmp_path / "state.json"
+    state_path.write_text(
+        json.dumps({
+            "version": 1,
+            "seen": [tip.tag for tip in vimtip.merge_indexes({"Vim": INDEX})],
+            "last_date": "2026-11-04",
+            "last_tip": "i_CTRL-A",
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "vimtip.load_indexes", lambda: {"Vim": INDEX, "Neovim": INDEX}
+    )
+    monkeypatch.setattr("vimtip.default_state_directory", lambda: tmp_path)
+
+    result = vimtip.main(["--reset"])
+
+    state = vimtip.read_state(state_path)
+    assert result == 0
+    assert len(state.get("seen", [])) == 1
+    assert "Help: :help" in capsys.readouterr().out
+
+
+def test_missing_editor_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_editor_installed(_name: str) -> None:
+        return None
+
+    monkeypatch.setattr("vimtip.shutil.which", no_editor_installed)
+
+    with pytest.raises(vimtip.VimTipError, match="required editor not found: vim"):
+        vimtip.load_indexes()

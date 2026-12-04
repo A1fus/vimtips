@@ -51,7 +51,7 @@ Before submitting a change, run the type check and tests:
 
 ```sh
 uv run pyright
-uv run python -m unittest discover -s tests
+uv run pytest
 ```
 
 Dependencies are recorded in `pyproject.toml` and locked in `uv.lock`. Commit the lockfile with any dependency change, and update it with `uv lock --upgrade-package <name>` or `uv add --dev <name>`.
