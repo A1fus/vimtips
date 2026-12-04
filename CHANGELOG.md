@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- Development workflow now uses uv
+
 ## [1.0.0] - 2026-11-05
 
 ### Added

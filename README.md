@@ -12,13 +12,13 @@ The catalog is built from each editor's `doc/index.txt`. It includes Normal, Vis
 ## Install
 
 ```sh
-pipx install .
+uv tool install .
 ```
 
-This installs the package in an isolated environment and exposes the `vimtip` command on your `PATH`. To build a wheel and source distribution, install the `build` package in your build environment, then run:
+This installs the package in an isolated environment and exposes the `vimtip` command on your `PATH`. To build a wheel and source distribution, run:
 
 ```sh
-python3 -m build
+uv build
 ```
 
 The artifacts are written to `dist/`.
@@ -39,20 +39,22 @@ The state file is stored in `~/Library/Application Support/vimtip` on macOS, `%L
 
 ## Development Setup and Contributing
 
-From a checkout, create and activate a virtual environment, then install the project in editable mode:
+This project is managed with [uv](https://docs.astral.sh/uv/). From a checkout, create the virtual environment and install the project with its development dependencies:
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
+uv sync
 ```
+
+Run commands inside the environment with `uv run`, for example `uv run vimtip` or `uv run python vimtip.py`.
 
 Before submitting a change, run the type check and tests:
 
 ```sh
-pipx run pyright
-python3 -m unittest discover -s tests
+uv run pyright
+uv run python -m unittest discover -s tests
 ```
+
+Dependencies are recorded in `pyproject.toml` and locked in `uv.lock`. Commit the lockfile with any dependency change, and update it with `uv lock --upgrade-package <name>` or `uv add --dev <name>`.
 
 ## License
 
