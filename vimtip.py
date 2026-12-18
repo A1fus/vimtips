@@ -11,6 +11,7 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from datetime import date
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Callable, Final, Mapping, Pattern, TypedDict, cast
 
@@ -56,6 +57,7 @@ IGNORED_DESCRIPTIONS: Final[tuple[str, ...]] = (
     "reserved",
     "not implemented",
 )
+DISTRIBUTION_NAME: Final[str] = "vimtip-daily"
 KEYBOUND_ONLY_ENV: Final[str] = "VIMTIP_KEYBOUND_ONLY"
 BOOLEAN_VALUES: Final[Mapping[str, bool]] = {
     "1": True,
@@ -331,8 +333,20 @@ def keybound_only_from_environment(environ: Mapping[str, str]) -> bool:
     return BOOLEAN_VALUES[raw]
 
 
+def installed_version() -> str:
+    try:
+        return version(DISTRIBUTION_NAME)
+    except PackageNotFoundError:
+        return "unknown (not installed)"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Show one Vim tip per day.")
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"vimtip {installed_version()}",
+    )
     parser.add_argument(
         "--reset", action="store_true", help="start a fresh tip rotation"
     )

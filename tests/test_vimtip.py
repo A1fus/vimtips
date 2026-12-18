@@ -237,3 +237,13 @@ def test_invalid_environment_value_is_reported(
 
     assert vimtip.main([]) == 1
     assert "VIMTIP_KEYBOUND_ONLY must be one of" in capsys.readouterr().err
+
+
+def test_version_flag_reports_installed_version(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        vimtip.main(["--version"])
+
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out == f"vimtip {vimtip.installed_version()}\n"
